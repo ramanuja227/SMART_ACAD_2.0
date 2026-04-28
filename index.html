@@ -112,19 +112,34 @@
         function handleLogin(e) {
             e.preventDefault();
             const role = document.querySelector('.role-btn.active').dataset.role;
-            const username = e.target.username.value;
+            const email = e.target.email.value.trim();
             const password = e.target.password.value;
 
-            const user = DB.users.find(u => u.role === role && u.username === username && u.password === password);
-            if (user) {
-                currentUser = user;
-                localStorage.setItem('smart_acad_user', JSON.stringify(user));
-                showToast(`Welcome back, ${user.name}`);
-                currentView = 'overview';
-                renderDashboard();
-            } else {
-                showToast('Invalid credentials', 'error');
+            // Accept any email and any password — derive a display name from the email
+            const displayName = email.split('@')[0]
+                .replace(/[._-]/g, ' ')
+                .replace(/\b\w/g, c => c.toUpperCase());
+
+            const user = {
+                id: Date.now(),
+                role: role,
+                username: email,
+                name: displayName,
+                email: email
+            };
+
+            // Track user in our local database
+            let allUsers = JSON.parse(localStorage.getItem('smart_acad_all_users') || '[]');
+            if (!allUsers.find(u => u.email === email)) {
+                allUsers.push(user);
+                localStorage.setItem('smart_acad_all_users', JSON.stringify(allUsers));
             }
+
+            currentUser = user;
+            localStorage.setItem('smart_acad_user', JSON.stringify(user));
+            showToast(`Welcome, ${user.name}! 🎓`);
+            currentView = 'overview';
+            renderDashboard();
         }
 
         function logout() {
@@ -136,10 +151,6 @@
         function setRole(role) {
             document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
             document.querySelector(`.role-btn[data-role="${role}"]`).classList.add('active');
-            const userField = document.querySelector('input[name="username"]');
-            if (userField) {
-                userField.value = role;
-            }
         }
 
         function renderLogin() {
@@ -147,7 +158,7 @@
                 <div class="login-wrapper">
                     <div class="glass-panel login-box">
                         <div class="login-logo"><i class="fas fa-graduation-cap"></i> SMART ACAD</div>
-                        <p class="text-center text-muted" style="margin-bottom: 2rem;">Secure Portal Access</p>
+                        <p class="text-center text-muted" style="margin-bottom: 2rem;">Sign in to your Academic Portal</p>
                         
                         <div class="role-selector">
                             <button class="role-btn active" data-role="student" onclick="setRole('student')">Student</button>
@@ -156,19 +167,17 @@
 
                         <form onsubmit="handleLogin(event)">
                             <div class="form-group">
-                                <label>Username / Email</label>
-                                <input type="text" name="username" class="form-control" value="student" required>
+                                <label><i class="fas fa-envelope" style="margin-right:6px;"></i>Email Address</label>
+                                <input type="email" name="email" class="form-control" placeholder="Enter your email" required>
                             </div>
                             <div class="form-group">
-                                <label>Password</label>
-                                <input type="password" name="password" class="form-control" value="password" required>
+                                <label><i class="fas fa-lock" style="margin-right:6px;"></i>Password</label>
+                                <input type="password" name="password" class="form-control" placeholder="Enter your password" required>
                             </div>
-                            <button type="submit" class="btn btn-primary w-full" style="margin-top: 1rem;"><i class="fas fa-sign-in-alt"></i> Access Dashboard</button>
+                            <button type="submit" class="btn btn-primary w-full" style="margin-top: 1.25rem;"><i class="fas fa-sign-in-alt"></i> Sign In</button>
                         </form>
-                        <div class="text-center" style="margin-top:1.5rem; font-size:0.85rem; color: var(--text-muted);">
-                            <p>Demo Credentials:</p>
-                            <p>Student: student / password</p>
-                            <p>Faculty: faculty / password</p>
+                        <div class="text-center" style="margin-top:1.5rem; font-size:0.82rem; color: var(--text-muted);">
+                            <p><i class="fas fa-shield-alt" style="margin-right:4px;"></i>Use any email &amp; password to sign in</p>
                         </div>
                     </div>
                 </div>
@@ -186,6 +195,7 @@
                 <a class="nav-item ${currentView==='exams'?'active':''}" onclick="navigate('exams')"><i class="fas fa-file-alt"></i> <span class="text-sm-hide">Exams</span></a>
                 <a class="nav-item ${currentView==='marks'?'active':''}" onclick="navigate('marks')"><i class="fas fa-chart-bar"></i> <span class="text-sm-hide">Marks</span></a>
                 <a class="nav-item ${currentView==='calendar'?'active':''}" onclick="navigate('calendar')"><i class="fas fa-calendar-alt"></i> <span class="text-sm-hide">Calendar</span></a>
+                <a class="nav-item ${currentView==='database'?'active':''}" onclick="navigate('database')"><i class="fas fa-database"></i> <span class="text-sm-hide">User Database</span></a>
             ` : `
                 <a class="nav-item ${currentView==='overview'?'active':''}" onclick="navigate('overview')"><i class="fas fa-home"></i> <span class="text-sm-hide">Overview</span></a>
                 <a class="nav-item ${currentView==='mark_attendance'?'active':''}" onclick="navigate('mark_attendance')"><i class="fas fa-clipboard-check"></i> <span class="text-sm-hide">Mark Attendance</span></a>
@@ -193,6 +203,7 @@
                 <a class="nav-item ${currentView==='upload_assignments'?'active':''}" onclick="navigate('upload_assignments')"><i class="fas fa-file-upload"></i> <span class="text-sm-hide">Upload Assignments</span></a>
                 <a class="nav-item ${currentView==='upload_marks'?'active':''}" onclick="navigate('upload_marks')"><i class="fas fa-graduation-cap"></i> <span class="text-sm-hide">Upload Marks</span></a>
                 <a class="nav-item ${currentView==='notify'?'active':''}" onclick="navigate('notify')"><i class="fas fa-bell"></i> <span class="text-sm-hide">Send Notification</span></a>
+                <a class="nav-item ${currentView==='database'?'active':''}" onclick="navigate('database')"><i class="fas fa-database"></i> <span class="text-sm-hide">User Database</span></a>
             `;
 
             appDiv.innerHTML = `
@@ -421,6 +432,47 @@
                                 <p class="text-sm">${n.message}</p>
                             </div>
                         `).join('')}
+                    </div>
+                `;
+            }
+            else if (currentView === 'database') {
+                const allUsers = JSON.parse(localStorage.getItem('smart_acad_all_users') || '[]');
+                // Add default users if not already tracked
+                DB.users.forEach(dbu => {
+                    if (!allUsers.find(u => u.email === dbu.email)) {
+                        allUsers.push(dbu);
+                    }
+                });
+                
+                const totalStudents = allUsers.filter(u => u.role === 'student').length;
+                const totalFaculty = allUsers.filter(u => u.role === 'faculty').length;
+
+                area.innerHTML = `
+                    <div class="grid grid-cols-2" style="margin-bottom: 2rem;">
+                        <div class="glass-panel card">
+                            <div class="card-header"><div class="card-title">Enrolled Students</div><div class="card-icon"><i class="fas fa-user-graduate"></i></div></div>
+                            <h2 style="font-size: 2.5rem; color: var(--primary);">${totalStudents}</h2>
+                        </div>
+                        <div class="glass-panel card">
+                            <div class="card-header"><div class="card-title">Registered Faculty</div><div class="card-icon"><i class="fas fa-chalkboard-teacher"></i></div></div>
+                            <h2 style="font-size: 2.5rem; color: var(--success);">${totalFaculty}</h2>
+                        </div>
+                    </div>
+                    <div class="glass-panel" style="padding: 1.5rem;">
+                        <h3 style="margin-bottom: 1.5rem;">Registered Users Database</h3>
+                        <div class="table-responsive">
+                            <table>
+                                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status / Enrolled On</th></tr></thead>
+                                <tbody>
+                                    ${allUsers.map(u => `<tr>
+                                        <td><strong>${u.name}</strong></td>
+                                        <td>${u.email}</td>
+                                        <td><span class="badge ${u.role === 'faculty' ? 'badge-info' : 'badge-primary'}" style="text-transform:capitalize;">${u.role}</span></td>
+                                        <td><span class="text-muted">${u.id > 10 ? new Date(u.id).toLocaleDateString() : 'System Default User'}</span></td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 `;
             }
